@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EntryType {
+  INCOME
+  EXPENSE
+}
+
+model Account {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(120)
+  currency     String   @default("BRL") @db.VarChar(3)
+  balanceCents BigInt   @default(0)
+  createdAt    DateTime @default(now())
+  entries      Entry[]
+}
+
+model Entry {
+  id             String    @id @default(uuid()) @db.Uuid
+  accountId      String    @db.Uuid
+  type           EntryType
+  amountCents    BigInt
+  description    String    @db.VarChar(240)
+  idempotencyKey String    @unique @db.VarChar(128)
+  createdAt      DateTime  @default(now())
+  account        Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, createdAt])
+}
