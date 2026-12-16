@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test src/idempotency.test.ts",
     "start": "node dist/server.js",
     "db:generate": "PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 prisma generate",
     "db:push": "PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 prisma db push",

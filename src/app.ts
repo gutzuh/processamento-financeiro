@@ -1,6 +1,7 @@
 import express from "express";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
+import { matchesIdempotentRequest } from "./idempotency";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -63,9 +64,12 @@ app.post("/entries", async (request, response) => {
 
   const input = parsed.data;
   try {
-    const entry = await prisma.$transaction(async (transaction) => {
+    const result = await prisma.$transaction(async (transaction) => {
       const existing = await transaction.entry.findUnique({ where: { idempotencyKey } });
-      if (existing) return existing;
+      if (existing) {
+        if (!matchesIdempotentRequest(existing, input)) throw new Error("IDEMPOTENCY_KEY_REUSED");
+        return { entry: existing, created: false };
+      }
 
       const amount = BigInt(input.amountCents);
       if (input.type === "EXPENSE") {
@@ -85,13 +89,18 @@ app.post("/entries", async (request, response) => {
         if (credit.count === 0) throw new Error("ACCOUNT_NOT_FOUND");
       }
 
-      return transaction.entry.create({
+      const entry = await transaction.entry.create({
         data: { ...input, amountCents: amount, idempotencyKey },
       });
+      return { entry, created: true };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    response.status(201).json({ ...entry, amountCents: entry.amountCents.toString() });
+    response.status(result.created ? 201 : 200).json({ ...result.entry, amountCents: result.entry.amountCents.toString() });
   } catch (error) {
+    if (error instanceof Error && error.message === "IDEMPOTENCY_KEY_REUSED") {
+      response.status(409).json({ error: "Idempotency-Key was already used with a different request" });
+      return;
+    }
     if (error instanceof Error && error.message === "INSUFFICIENT_FUNDS") {
       response.status(409).json({ error: "Insufficient funds" });
       return;
@@ -103,7 +112,11 @@ app.post("/entries", async (request, response) => {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const existing = await prisma.entry.findUnique({ where: { idempotencyKey } });
       if (existing) {
-        response.json({ ...existing, amountCents: existing.amountCents.toString() });
+        if (!matchesIdempotentRequest(existing, input)) {
+          response.status(409).json({ error: "Idempotency-Key was already used with a different request" });
+          return;
+        }
+        response.status(200).json({ ...existing, amountCents: existing.amountCents.toString() });
         return;
       }
     }

@@ -16,6 +16,7 @@ API demonstrativa para contas e lançamentos financeiros, com PostgreSQL, TypeSc
 - Valores em centavos inteiros (`amountCents`), evitando ponto flutuante.
 - Débito condicionado ao saldo disponível e execução dentro de transação serializável.
 - Header `Idempotency-Key` obrigatório em criação de lançamentos.
+- Repetição da mesma chave e do mesmo payload retorna a movimentação existente; reutilização com payload diferente retorna `409 Conflict`.
 
 ## Executar com Docker
 
@@ -51,7 +52,7 @@ compose.yaml          # API e PostgreSQL locais
 ### Curto prazo
 1. Trocar `prisma db push` por migrations Prisma versionadas e ambientes de desenvolvimento/teste.
 2. Implementar testes Vitest para validação, idempotência e contornos de saldo.
-3. Garantir que cada chave idempotente confirme os parâmetros originais e retorne a mesma resposta.
+3. Adicionar testes HTTP para replay idempotente e conflito quando os parâmetros diferirem.
 4. Executar testes de concorrência e serialização contra PostgreSQL real usando Testcontainers.
 5. Criar autorização por conta e usuário sem confiar em IDs fornecidos pelo cliente.
 
