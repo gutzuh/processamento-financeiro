@@ -2,6 +2,12 @@
 
 API demonstrativa para contas e lançamentos financeiros, com PostgreSQL, TypeScript, Express e Prisma. Este scaffold inclui criação de contas, entradas/saídas atômicas e idempotência por chave.
 
+## Stack
+
+**Implementado:** Node.js 22+, TypeScript, Express 5, Prisma, PostgreSQL e Zod para validação de payloads.
+
+**Próximas tecnologias:** Vitest para testes unitários, Testcontainers para testar contra PostgreSQL real e OpenTelemetry para traces/métricas. Redis pode ser avaliado para rate limiting ou cache, mas não será fonte de verdade de saldos nem requisito do processamento transacional.
+
 ## Funcionalidades implementadas
 
 - `GET /health` e `GET /health/ready`.
@@ -40,12 +46,27 @@ src/server.ts         # inicialização HTTP e encerramento gracioso
 compose.yaml          # API e PostgreSQL locais
 ```
 
-## Próximos passos
+## Próximos passos detalhados
 
-- Validar que uma chave idempotente repetida representa exatamente a mesma requisição.
-- Criar autenticação, transferências, categorias, conciliação e estornos auditáveis.
-- Adicionar migrations versionadas e testes de concorrência.
-- Adicionar limites de requisição, observabilidade e política de retenção.
+### Curto prazo
+1. Trocar `prisma db push` por migrations Prisma versionadas e ambientes de desenvolvimento/teste.
+2. Implementar testes Vitest para validação, idempotência e contornos de saldo.
+3. Garantir que cada chave idempotente confirme os parâmetros originais e retorne a mesma resposta.
+4. Executar testes de concorrência e serialização contra PostgreSQL real usando Testcontainers.
+5. Criar autorização por conta e usuário sem confiar em IDs fornecidos pelo cliente.
+
+### Médio prazo
+1. Adicionar transferências entre contas com uma única transação e registro de ambas as partes.
+2. Implementar estornos reversíveis, categorias, conciliação e extratos paginados.
+3. Introduzir um modelo de fluxo de estado para lançamentos pendentes, confirmados e cancelados.
+4. Publicar eventos internos por outbox se integrações assíncronas forem adicionadas.
+5. Adicionar observabilidade OpenTelemetry e alertas para erros de saldo e transações lentas.
+
+### Critérios antes de considerar produção
+- Controle de dupla entrada e reconciliação diária.
+- Auditoria imutável de alterações financeiras.
+- Proteção contra replay, permissões granulares e isolamento entre tenants.
+- Testes de falha no meio de transações e política de retenção documentada.
 
 ## Aviso
 
